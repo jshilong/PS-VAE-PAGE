@@ -1,0 +1,57 @@
+% Week	VAVAE baseline	MOT baseline	MOT Unfreezeall
+% 2w	0.10601	0.04431	0.08918
+% 4w	0.5023	0.26512	0.5664
+% 6w	0.62023	0.34686	0.67117
+% 8w	0.65795	0.38163	0.71435
+% 10w	0.70295	0.42985	0.74882
+% 12w	0.72363	0.46153	0.74243
+% 14w	0.74274	0.47666	0.75169
+% 16w	0.75291	0.479	0.75556
+% 18w	0.75517	0.52455	0.76571
+% 20w	0.75657		0.76275
+
+
+
+% code
+% import matplotlib.pyplot as plt
+
+% # Use DejaVu Serif again
+% plt.rcParams.update({
+%     "font.family": "serif",
+%     "font.serif": ["DejaVu Serif"],
+%     "font.size": 12,
+%     "axes.labelsize": 13,
+%     "axes.titlesize": 14,
+%     "legend.fontsize": 11,
+%     "xtick.labelsize": 11,
+%     "ytick.labelsize": 11
+% })
+
+% # Data
+% iterations = [4, 6, 8, 10, 12, 14]
+% transfusion = [0.5023, 0.62023, 0.65795, 0.70295, 0.72363, 0.74274]
+% llama = [0.26512, 0.34686, 0.38163, 0.42985, 0.46153, 0.47666]
+% bagel = [0.5664, 0.67117, 0.71435, 0.74882, 0.74243, 0.75169]
+
+% # Plot figure
+% plt.figure(figsize=(8, 5), dpi=400)
+% plt.plot(iterations, transfusion, marker='o', linewidth=2.4, markersize=6, label='Transfusion', color='#0072B2')
+% plt.plot(iterations, llama, marker='s', linewidth=2.4, markersize=6, label='LlamaFusion', color='#E69F00')
+% plt.plot(iterations, bagel, marker='^', linewidth=2.4, markersize=6, label='Bagel', color='#009E73')
+
+% # Labels
+% plt.title("Three Different Deep-Fusion Generation Architectures Comparison", pad=15, fontweight='bold')
+% plt.xlabel("Training Iterations (×10,000)", labelpad=8)
+% plt.ylabel("GenEval Score", labelpad=8)
+
+% plt.grid(True, linestyle='--', alpha=0.4)
+% plt.legend(frameon=True, loc='lower right', fancybox=True, framealpha=0.9, edgecolor='gray')
+% plt.tight_layout()
+
+% # Save
+% fig_path = "/mnt/data/deepfusion_architecture_comparison_geneval.png"
+% fig_path = "/mnt/data/deepfusion_architecture_comparison_geneval.png"
+% plt.savefig(fig_path, bbox_inches='tight', dpi=400)
+% plt.close()
+
+% fig_path

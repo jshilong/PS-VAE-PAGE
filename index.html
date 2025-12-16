@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PS-VAE — Making Representation Encoders Ready for T2I & Editing</title>
+    <meta
+      name="description"
+      content="Both Semantics and Reconstruction Matter: Making Representation Encoders Ready for Text-to-Image Generation and Editing."
+    />
+
+    <meta property="og:title" content="PS-VAE — Making Representation Encoders Ready" />
+    <meta
+      property="og:description"
+      content="Compact, KL-regularized semantic latent + pixel detail enrichment for strong reconstruction, T2I, and editing."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="figures/pipeline.png" />
+
+    <link rel="icon" href="assets/logo.png" />
+    <link rel="stylesheet" href="styles.css" />
+
+    <!-- KaTeX (math) -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+    />
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    ></script>
+  </head>
+
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+
+    <header class="topbar">
+      <div class="container topbar__inner">
+        <!-- <a class="brand" href="#top" aria-label="PS-VAE home">
+          <img class="brand__logo" src="assets/logo.png" alt="" />
+          <span class="brand__text">PS-VAE</span>
+        </a> -->
+
+        <nav class="nav" aria-label="Primary">
+          <a class="nav__link" href="#abstract">Abstract</a>
+          <a class="nav__link" href="#method">Method</a>
+          <a class="nav__link" href="#results">Results</a>
+          <a class="nav__link" href="#bibtex">BibTeX</a>
+        </nav>
+
+        <div class="partnerLogos" aria-label="Affiliations">
+          <img
+            class="partnerLogos__img"
+            src="assets/HKU_bilingual_logo.png"
+            alt="The University of Hong Kong"
+            style="height:60px; max-width:300px;"
+          />
+          <img class="partnerLogos__img" src="assets/adobe_logo.png" alt="Adobe" />
+        </div>
+      </div>
+    </header>
+
+    <main id="content">
+      <section class="hero" id="top">
+        <div class="container hero__grid">
+          <div class="hero__left">
+            <div class="badge-row">
+              <span class="badge">Representation Encoder → Understanding and Generation</span>
+              <span class="badge">Text-to-Image</span>
+              <span class="badge">Instruction Editing</span>
+          
+            </div>
+
+            <h1 class="hero__title">
+              <span style="font-size:2.2rem;">Both Semantics and Reconstruction Matter:</span> 
+              <br><span style="font-size:1.8rem;">Making Representation Encoders Ready for Text-to-Image Generation and Editing</span><br>
+              <!-- <span class="hero__subtitle"
+                >Making Representation Encoders Ready for Text-to-Image Generation and Editing</span
+              > -->
+            </h1>
+
+            <!-- <p class="hero__authors">
+              <strong>Shilong Zhang</strong>
+              <span class="muted"> (and collaborators)</span>
+            </p> -->
+            <div class="cta-row">
+              <a class="btn btn--primary" href="" target="_blank" rel="noreferrer">
+                Paper (arxiv)
+              </a>
+              <a class="btn" href="#Code">Code(Under Legal Review)</a>
+              <a class="btn btn--ghost" href="#bibtex">Cite</a>
+            </div>
+
+            <section class="hook" aria-label="Why PS-VAE">
+              <div class="hook__headline" style="font-size:1.5rem;">🔥🔥🔥 Why PS-VAE?🔥🔥🔥</div>
+            
+              <div class="grid grid--4 hook__grid">
+                <div class="card hook__card hook__card--warn">
+                  <div class="hook__title">🚫 Raw representation features are not generative-friendly</div>
+                  <p class="hook__body">
+                    Unconstrained pretrained features make diffusion models prone to off-manifold samples, causing severe artifacts.
+                  </p>
+                </div>
+            
+                <div class="card hook__card hook__card--bad">
+                  <div class="hook__title">🧩 Reconstruction matters more than you think</div>
+                  <p class="hook__body">
+                    Weak reconstruction limits accurate structure and texture learning, degrading both generation and editing quality.
+                  </p>
+                </div>
+            
+                <div class="card hook__card hook__card--good">
+                  <div class="hook__title">🚀 PS-VAE fixes both — and wins</div>
+                  <p class="hook__body">
+                    A compact  96-channel semantic latent with SOTA pixel reconstruction, enabling SOTA text-to-image and image editing.
+                  </p>
+                </div>
+
+                <div class="card hook__card hook__card--future">
+                  <div class="hook__title">🔭  Unified encoder for understanding + generation</div>
+                  <p class="hook__body">
+                    PS-VAE bridges discriminative representations and generative latents, showing strong potential as a unified vision backbone for models like Bagel.
+                  </p>
+                </div>
+              </div>
+            </section>
+            
+
+
+
+            <!-- <div class="meta-row">
+              <div class="meta">
+                <div class="meta__k">Latent</div>
+                <div class="meta__v">96 channels, stride 16 (\(16\times16\) tokens at 224)</div>
+              </div>
+              <div class="meta">
+                <div class="meta__k">Key idea</div>
+                <div class="meta__v">KL-regularized semantic VAE + pixel reconstruction</div>
+              </div>
+            </div>
+          </div>
+        </div> -->
+
+        <div class="container hero__keyFigure">
+          <figure class="card card--media card--heroKey heroKeyFull">
+            <button class="media media--full" data-lightbox="figures/pipeline.png" type="button">
+              <img src="figures/pipeline.png" alt="PS-VAE pipeline overview" />
+              <span class="media__hint">Click to zoom</span>
+            </button>
+            <figcaption class="caption">
+             Constuct S-VAE by learning a compact KL-regularized 96-channel semantic latent with a frozen encoder; Construct PS-VAE from S-VAE by further unfreezing the encoder and adding pixel reconstruction, while $L_s$ preserves semantic consistency.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section" id="abstract">
+        <div class="container">
+          <h2>Abstract</h2>
+          <div class="prose">
+            <p>
+              Modern Latent Diffusion Models (LDMs) typically operate in low-level Variational
+              Autoencoder (VAE) latent spaces that are primarily optimized for pixel-level
+              reconstruction. To unify vision generation and understanding, a burgeoning trend is to
+              adopt high-dimensional features from representation encoders as generative latents.
+              However, we empirically identify two fundamental obstacles in this paradigm:
+              <strong>(1)</strong> the discriminative feature space lacks generative regularization,
+              making diffusion models prone to off-manifold latents that lead to inaccurate object
+              structures; and <strong>(2)</strong> the encoder’s inherent weak pixel-level
+              reconstruction prevents accurate preservation of fine-grained geometry and texture.
+            </p>
+            <p>
+              We introduce a semantic–pixel reconstruction objective to regularize the latent space,
+              enabling the compression of both semantic information and fine-grained details into a
+              highly compact representation (96 channels with \(16\times16\) spatial downsampling).
+              Leveraging this representation, we design a unified Text-to-Image (T2I) and image
+              editing model. Benchmarking against various feature spaces, our approach achieves
+              state-of-the-art reconstruction, faster convergence, and substantial gains in both T2I
+              and editing tasks—demonstrating that representation encoders can be systematically
+              adapted into robust generative components.
+            </p>
+          </div>
+      </div>  
+
+      <section class="section" id="method">
+        <div class="container">
+          <h2>Method</h2>
+
+          <div class="grid grid--2">
+         
+            <div class="card card--media span-2">
+              <div class="card__title">Visualization comparison between RAE and VAE</div>
+              <button class="media" data-lightbox="figures/rae_ana.png" type="button">
+                <img src="figures/rae_ana.png" alt="Full analysis: RAE vs VAE (double-column)" />
+                <span class="media__hint">Click to zoom</span>
+              </button>
+              <div class="caption">
+                
+                😌 Not surprising:
+                (a)Pretrained representation encoders are optimized for discriminative features, not information preservation—so poor reconstruction is expected.
+                <br>
+                🤔 Also expected:
+                (b)Strong semantics improve prompt-following in editing tasks that require understanding before generation, but weak reconstruction breaks fine-grained consistency.
+                <br>
+
+                😮 Surprisingly:
+                (c) In text-to-image generation, RAE shows severe structural and texture artifacts, performing far worse than VAE—a gap too large to be explained by reconstruction quality alone.
+                <br>
+                <br>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid--2">
+            <div class="card">
+              <div class="card__title">Analysis🔎 : why RAE struggles</div>
+              <div class="prose">
+                  <!-- RAE’s diffusion target is a high-dimensional feature space (e.g., DINOv2-B with
+                  \(d_h = 768\)), but the intrinsic information is much lower-dimensional; diffusion
+                  training in the ambient space amplifies off-manifold outliers. Separately,
+                  discriminative pretraining discards high-frequency details, limiting reconstruction
+                  and thus editing fidelity.  -->
+
+                <div class="card analysis__card">
+                  <p class="analysis__body">
+                    The severe artifacts in RAE far exceed reconstruction errors, indicating off-manifold generation in the high-dimensional feature space.
+                    Modeling an \(l\)-dimensional manifold embedded in an \(h\)-dimensional space (\(h \gg l\)), the optimal denoising objective decomposes as:
+                  </p>
+
+                  <div class="math-block">
+                    \[
+                      v_{x}(x_t)=Qv_{z}(Q^\top x_t)+\tfrac{1}{t}(I-QQ^\top)x_t .
+                    \]
+                  </div>
+
+                  <p class="analysis__body">
+                    The first term is the true low-dimensional  signal, but the model must learn it as a degenerate function over an \(h\)-dimensional input—causing severe statistical inefficiency.
+                    The second term is pure Gaussian noise in the orthogonal subspace, forcing an identity-like fit that wastes capacity.
+                    Together, they encourage off-manifold drift and lead to structural and texture artifacts.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div class="card card--media">
+              <button class="media" data-lightbox="figures/ps_example.png" type="button">
+                <img src="figures/ps_example.png" alt="Off-manifold toy example" />
+                <span class="media__hint">Click to zoom</span>
+              </button>
+              <div class="caption">
+                Off-manifold behavior increases with feature dimensionality.
+                We embed a 2D PS-shaped distribution into an 8D ambient space and compare generation in the intrinsic 2D space versus the 8D space. The 8D setting produces substantially more off-manifold samples, with tail samples deviating much farther from the data manifold, as measured by the mean nearest-neighbor distance of the top 5% samples—indicating significantly stronger off-manifold drift in higher-dimensional feature spaces.
+              </div>
+            </div>
+          </div>
+
+           <div class="grid grid--2">
+             <div class="card span-2">
+              <div class="card__title">Evolution: RAE → S-VAE → PS-VAE</div>
+              <p class="card__body">
+                Mapping raw representation features to a compact 96-channel semantic latent space fixes off-manifold drift (RAE → S-VAE);
+                adding pixel reconstruction under semantic preservation loss enriches details  to such a latent space and boosts overall performance (PS-VAE).
+              </p>
+
+              <div class="table-wrap" role="region" aria-label="RAE to PS-VAE ablation table" tabindex="0">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Method</th>
+                      <th>rFID ↓</th>
+                      <th>PSNR ↑</th>
+                      <th>LPIPS ↓</th>
+                      <th>SSIM ↑</th>
+                      <th>GenEval ↑</th>
+                      <th>DPG ↑</th>
+                      <th>EditReward ↑</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>RAE</td>
+                      <td>0.619</td>
+                      <td>19.20</td>
+                      <td>0.254</td>
+                      <td>0.436</td>
+                      <td>71.3</td>
+                      <td>81.7</td>
+                      <td>0.06</td>
+                    </tr>
+                    <tr>
+                      <td>S-VAE</td>
+                      <td>1.407</td>
+                      <td>17.78</td>
+                      <td>0.296</td>
+                      <td>0.390</td>
+                      <td>73.7</td>
+                      <td>83.6</td>
+                      <td>0.12</td>
+                    </tr>
+                    <!-- <tr>
+                      <td>P-VAE</td>
+                      <td>0.398</td>
+                      <td>29.81</td>
+                      <td>0.073</td>
+                      <td>0.850</td>
+                      <td>75.2</td>
+                      <td>82.1</td>
+                      <td>0.04</td>
+                    </tr> -->
+                    <tr>
+                      <td>PS-VAE (ours)</td>
+                      <td>0.203</td>
+                      <td>28.79</td>
+                      <td>0.085</td>
+                      <td>0.817</td>
+                      <td>76.6</td>
+                      <td>83.6</td>
+                      <td>0.22</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="muted small">
+             
+              </p>
+
+              <div
+                class="mosaic"
+                role="button"
+                tabindex="0"
+                data-lightbox-html="#teaserEvolution"
+                aria-label="Open teaser and qualitative evolution (zoom)"
+              >
+                <div class="mosaicPreview">
+                  <div class="mosaicPreview__frame" data-lightbox="figures/teaser_cvpr.png">
+                    <img
+                      class="mosaicPreview__img"
+                      src="figures/teaser_cvpr.png"
+                      alt="Teaser figure (PNG)"
+                      loading="lazy"
+                    />
+                  </div>
+                  <div
+                    class="mosaicPreview__frame mosaicPreview__frame--crop"
+                    data-lightbox="figures/rae_to_ours.png"
+                  >
+                    <img
+                      class="mosaicPreview__img"
+                      src="figures/rae_to_ours.png"
+                      alt="RAE to PS-VAE evolution figure (PNG)"
+                      loading="lazy"
+                    />
+                  </div>
+                </div>
+                <div class="mosaic__hint" aria-hidden="true">Click to zoom</div>
+              </div>
+              <!-- <p class="muted small">
+                Teaser + evolution: semantic regularization (RAE → S-VAE) reduces off-manifold artifacts;
+                pixel enrichment (→ PS-VAE) restores texture and structure.
+              </p> -->
+
+              <template id="teaserEvolution">
+                <div class="mosaic mosaic--lightbox" aria-label="Teaser and qualitative evolution">
+                  <img
+                    class="fig-embed"
+                    src="figures/teaser_cvpr.png"
+                    alt="Teaser figure (PNG)"
+                    loading="eager"
+                  />
+                  <img
+                    class="fig-embed"
+                    src="figures/rae_to_ours.png"
+                    alt="RAE to PS-VAE evolution figure (PNG)"
+                    loading="eager"
+                  />
+                </div>
+              </template>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="results">
+        <div class="container">
+          <h2>Results</h2>
+
+          <div class="grid grid--2">
+            <div class="card span-2">
+              <div class="card__title">Main comparison</div>
+              <p class="card__body">
+                PS-VAE improves both reconstruction and  generation/editing over semantic-only
+                RAE and pixel-only VAEs.
+              </p>
+              <div class="table-wrap" role="region" aria-label="Main results table" tabindex="0">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Method</th>
+                      <th>rFID ↓</th>
+                      <th>PSNR ↑</th>
+                      <th>LPIPS ↓</th>
+                      <th>SSIM ↑</th>
+                      <th>GenEval ↑</th>
+                      <th>DPG ↑</th>
+                      <th>EditReward ↑</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Flux-VAE (stride 8)</td>
+                      <td>0.175</td>
+                      <td>32.86</td>
+                      <td>0.044</td>
+                      <td>0.912</td>
+                      <td>68.04</td>
+                      <td>78.98</td>
+                      <td>-0.271</td>
+                    </tr>
+                    <tr>
+                      <td>MAR-VAE</td>
+                      <td>0.534</td>
+                      <td>26.18</td>
+                      <td>0.135</td>
+                      <td>0.715</td>
+                      <td>75.74</td>
+                      <td>83.19</td>
+                      <td>0.056</td>
+                    </tr>
+                    <tr>
+                      <td>VAVAE</td>
+                      <td>0.279</td>
+                      <td>27.71</td>
+                      <td>0.097</td>
+                      <td>0.779</td>
+                      <td>76.16</td>
+                      <td>82.45</td>
+                      <td>0.227</td>
+                    </tr>
+                    <tr>
+                      <td>RAE</td>
+                      <td>0.619</td>
+                      <td>19.20</td>
+                      <td>0.254</td>
+                      <td>0.436</td>
+                      <td>71.27</td>
+                      <td>81.72</td>
+                      <td>0.059</td>
+                    </tr>
+                    <tr>
+                      <td>PS-VAE (32c)</td>
+                      <td>0.584</td>
+                      <td>24.53</td>
+                      <td>0.168</td>
+                      <td>0.662</td>
+                      <td>76.22</td>
+                      <td>84.25</td>
+                      <td>0.274</td>
+                    </tr>
+                    <tr>
+                      <td>PS-VAE (96c)</td>
+                      <td>0.203</td>
+                      <td>28.79</td>
+                      <td>0.085</td>
+                      <td>0.817</td>
+                      <td>76.56</td>
+                      <td>83.62</td>
+                      <td>0.222</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <!-- <p class="muted small">
+                From paper Table (<code>sec/4_exp.tex</code>): PS-VAE jointly improves reconstruction fidelity
+                and open-world generation/editing over semantic-only RAE and pixel-only VAEs.
+              </p> -->
+            </div>
+
+            <div class="card span-2">
+              <div class="card__title">Coverage curves</div>
+              <div class="gallery gallery--3">
+                <button class="media media--tight" data-lightbox="figures/all_vae_geneval.png" type="button">
+                  <img src="figures/all_vae_geneval.png" alt="GenEval coverage curve" />
+                </button>
+                <button class="media media--tight" data-lightbox="figures/all_vae_dpg.png" type="button">
+                  <img src="figures/all_vae_dpg.png" alt="DPG coverage curve" />
+                </button>
+                <button
+                  class="media media--tight"
+                  data-lightbox="figures/all_vae_editing_reward.png"
+                  type="button"
+                >
+                  <img src="figures/all_vae_editing_reward.png" alt="EditingReward coverage curve" />
+                </button>
+              </div>
+              <div class="caption">
+                Coverage curves (GenEval/DPG/EditReward): PS-VAE converges faster with strong semantics and
+                reaches higher final scores with better reconstruction performance.
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid--2">
+            <div class="card span-2">
+              <div class="card__title">Scaling behavior</div>
+
+              <div class="card card--media span-2" id="t2i">
+                <div class="card__title">Scaling Up with High-Quality Data using PS-VAE (96c)
+                   </div>
+                <button class="media" data-lightbox="figures/t2i_vis.png" type="button">
+                  <img src="figures/t2i_vis.png" alt="Scale-up text-to-image examples" />
+                  <span class="media__hint">Click to zoom</span>
+                </button>
+                <div class="caption">
+                  Despite training only at 256×256 resolution, the semantically structured and detail-preserving 
+                  latent space enables accurate prompt following, producing images with correct structure,
+                   fine-grained textures, precise text rendering, realistic portraits, and flexible compositions.
+                  Prompts are simplified for visualization.
+                </div>
+              </div>
+
+              <div class="gallery gallery--3">
+                <button class="media media--tight" data-lightbox="figures/scaling_geneval.png" type="button">
+                  <img src="figures/scaling_geneval.png" alt="Scaling Geneval plot" />
+                </button>
+                <button class="media media--tight" data-lightbox="figures/scaling_dpg.png" type="button">
+                  <img src="figures/scaling_dpg.png" alt="Scaling DPG plot" />
+                </button>
+                <button
+                  class="media media--tight"
+                  data-lightbox="figures/scaling_editing_reward.png"
+                  type="button"
+                >
+                  <img src="figures/scaling_editing_reward.png" alt="Scaling EditingReward plot" />
+                </button>
+              </div>
+              <div class="caption">
+                Scaling (653M dashed, 1.7B solid; 32c vs 96c): higher-channel latents scale better on GenEval,
+                DPG-Bench, and EditingReward.
+              </div>
+            </div>
+
+
+
+            <div class="card span-2">
+              <div class="card__title">Transfer across Encoders (SigLIP2): Toward a Unified Encoder</div>
+              <div class="table-wrap" role="region" aria-label="SigLIP2 comparison table" tabindex="0">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Method (96c)</th>
+                      <th>rFID ↓</th>
+                      <th>PSNR ↑</th>
+                      <th>LPIPS ↓</th>
+                      <th>SSIM ↑</th>
+                      <th>GenEval ↑</th>
+                      <th>DPG ↑</th>
+                      <th>EditReward ↑</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>DINOv2-B</td>
+                      <td>0.203</td>
+                      <td>28.79</td>
+                      <td>0.085</td>
+                      <td>0.817</td>
+                      <td>76.56</td>
+                      <td>83.62</td>
+                      <td>0.222</td>
+                    </tr>
+                    <tr>
+                      <td>SigLIP2-so400m/14</td>
+                      <td>0.222</td>
+                      <td>28.14</td>
+                      <td>0.096</td>
+                      <td>0.795</td>
+                      <td>77.14</td>
+                      <td>83.33</td>
+                      <td>0.183</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="meta-row" aria-label="Takeaways">
+                <section class="meta" aria-label="Generation transfer">
+                  <div class="meta__k">Generation</div>
+                  <ul class="bullets bullets--tight">
+                    <li>
+                      ⚖️ <b>Comparable reconstruction:</b> DINOv2<sub>96c</sub> and SigLIP2<sub>96c</sub>
+                      achieve nearly identical rFID, PSNR, LPIPS, and SSIM.
+                    </li>
+                    <li>
+                      🚀 <b>Strong generation across metrics:</b> SigLIP2<sub>96c</sub> slightly improves
+                      GenEval, while DINOv2<sub>96c</sub> is slightly better on DPG-Bench and Editing Reward.
+                    </li>
+                    <li>
+                      🔁 <b>Encoder-agnostic behavior:</b> Overall performance is highly comparable, indicating
+                      strong transferability across pretrained encoders.
+                    </li>
+                  </ul>
+                </section>
+
+                <section class="meta" aria-label="Understanding transfer">
+                  <div class="meta__k">Understanding</div>
+                  <ul class="bullets bullets--tight">
+                    <li>
+                      📉 <b>Minimal degradation:</b> The fine-tuned encoder shows only negligible drops on
+                      MME-P（from1685 to 1652） and VBench（from 85 to 84.7）.
+                    </li>
+                    <li>
+                      🧩 <b>Semantics preserved:</b> Pixel-decoder fine-tuning maintains strong understanding
+                      without collapsing semantic representations.
+                    </li>
+                    <li>
+                      🔭 <b>Toward a unified encoder:</b> Even without LLM fine-tuning, SigLIP2 + PS-VAE shows
+                      strong potential as a unified encoder for understanding and generation.
+                    </li>
+                  </ul>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- <section class="section" id="editing">
+        <div class="container">
+          <h2>Instruction-based editing</h2>
+          <div class="grid grid--2">
+            <div class="card">
+              <div class="card__title">Why semantics + pixels are both needed</div>
+              <p class="card__body">
+                Editing couples understanding (read the input image) and generation (apply the instruction).
+                A semantically structured latent improves instruction following, while pixel fidelity
+                preserves identity/details for consistency.
+              </p>
+              <div class="pill-row">
+                <span class="pill">Prompt following</span>
+                <span class="pill">Consistency</span>
+                <span class="pill">Fine detail preservation</span>
+              </div>
+            </div>
+
+            <div class="card card--media">
+              <a class="media media--link" href="figures/edit.png" target="_blank" rel="noreferrer">
+                <img src="figures/editing_reward.png" alt="Editing performance plot" />
+                <span class="media__hint">Open qualitative figure (PNG)</span>
+              </a>
+              <div class="caption">
+                Quantitative editing trends (plot). For qualitative comparisons, open
+                <code>figures/edit.png</code>.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section> -->
+
+      <!-- <section class="section" id="ablations">
+        <div class="container">
+          <h2>Ablations</h2>
+
+          <div class="grid grid--2">
+            <div class="card">
+              <div class="card__title">RAE → S-VAE → PS-VAE</div>
+              <p class="card__body">
+                Semantic regularization fixes off-manifold drift (RAE → S-VAE) even if pixel metrics drop;
+                adding pixel reconstruction then restores details and boosts overall performance (PS-VAE).
+              </p>
+              <div class="table-wrap" role="region" aria-label="Ablation table" tabindex="0">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Method</th>
+                      <th>rFID ↓</th>
+                      <th>PSNR ↑</th>
+                      <th>LPIPS ↓</th>
+                      <th>SSIM ↑</th>
+                      <th>GenEval ↑</th>
+                      <th>DPG ↑</th>
+                      <th>EditReward ↑</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>RAE</td>
+                      <td>0.619</td>
+                      <td>19.20</td>
+                      <td>0.254</td>
+                      <td>0.436</td>
+                      <td>71.3</td>
+                      <td>81.7</td>
+                      <td>0.06</td>
+                    </tr>
+                    <tr>
+                      <td>S-VAE</td>
+                      <td>1.407</td>
+                      <td>17.78</td>
+                      <td>0.296</td>
+                      <td>0.390</td>
+                      <td>73.7</td>
+                      <td>83.6</td>
+                      <td>0.12</td>
+                    </tr>
+                    <tr>
+                      <td>P-VAE</td>
+                      <td>0.398</td>
+                      <td>29.81</td>
+                      <td>0.073</td>
+                      <td>0.850</td>
+                      <td>75.2</td>
+                      <td>82.1</td>
+                      <td>0.04</td>
+                    </tr>
+                    <tr>
+                      <td>PS-VAE (ours)</td>
+                      <td>0.203</td>
+                      <td>28.79</td>
+                      <td>0.085</td>
+                      <td>0.817</td>
+                      <td>76.6</td>
+                      <td>83.6</td>
+                      <td>0.22</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card__title">Channel size</div>
+              <button class="media" data-lightbox="figures/channel_ab_geneval.png" type="button">
+                <img src="figures/channel_ab_geneval.png" alt="Channel ablation plot" />
+                <span class="media__hint">Click to zoom</span>
+              </button>
+              <div class="caption">
+                Increasing channels slows convergence; beyond ~96c, semantics-focused DPG may drop.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section> -->
+
+      <section class="section" id="bibtex">
+        <div class="container">
+          <h2>BibTeX</h2>
+          <div class="card">
+            <div class="card__title">🥺🥺🥺Cite this work if it's helpful</div>
+            <p class="muted small">
+              
+            </p>
+            <pre class="code" id="bibtexBlock"><code>@misc{zhang2025psvae,
+  title     = {Both Semantics and Reconstruction Matter: Making Representation Encoders Ready for Text-to-Image Generation and Editing},
+  author    = {Zhang, Shilong},
+  year      = {2025},
+  note      = {},
+}</code></pre>
+            <div class="cta-row">
+              <button class="btn btn--primary" id="copyBibtex" type="button">Copy BibTeX</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <div class="container footer__inner">
+          <div class="footer__left">
+            <div class="muted small">
+              Acknowledgement: We thank Adobe for providing a relaxed and pleasant research environment.
+            </div>
+          </div>
+        </div>
+      </footer>
+    </main>
+
+    <div class="lightbox" id="lightbox" aria-hidden="true">
+      <button class="lightbox__backdrop" type="button" aria-label="Close"></button>
+      <figure class="lightbox__figure" role="dialog" aria-modal="true" aria-label="Image viewer">
+        <button class="lightbox__close" type="button" aria-label="Close">×</button>
+        <img class="lightbox__img" alt="" />
+        <div class="lightbox__custom" hidden></div>
+        <figcaption class="lightbox__caption muted small"></figcaption>
+      </figure>
+    </div>
+
+    <script src="main.js"></script>
+    <script>
+      window.addEventListener("DOMContentLoaded", () => {
+        try {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: "$$", right: "$$", display: true },
+              { left: "\\[", right: "\\]", display: true },
+              { left: "\\begin{equation}", right: "\\end{equation}", display: true },
+              { left: "\\(", right: "\\)", display: false },
+              { left: "$", right: "$", display: false },
+            ],
+            throwOnError: false,
+          });
+        } catch {}
+      });
+    </script>
+  </body>
+</html>
+
+
