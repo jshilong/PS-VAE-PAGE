@@ -221,14 +221,22 @@ pre {
   transform: translateY(0);
 }
 .btn--primary {
-  border-color: rgba(167, 139, 250, 0.30);
-  background: linear-gradient(135deg, rgba(167, 139, 250, 0.35), rgba(34, 211, 238, 0.24));
+  /* Keep visual style consistent across all pill buttons */
+  border-color: var(--line);
+  background: var(--surface);
 }
 .btn--primary:hover {
-  border-color: rgba(167, 139, 250, 0.45);
+  background: var(--surface2);
+  border-color: var(--surface3);
 }
 .btn--ghost {
-  background: transparent;
+  /* Keep visual style consistent across all pill buttons */
+  border-color: var(--line);
+  background: var(--surface);
+}
+.btn--ghost:hover {
+  background: var(--surface2);
+  border-color: var(--surface3);
 }
 .btn__icon {
   font-size: 14px;
